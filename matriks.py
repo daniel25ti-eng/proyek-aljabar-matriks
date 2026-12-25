@@ -1,4 +1,5 @@
 import math
+import time
 import streamlit as st
 import matplotlib.pyplot as plt
 
@@ -79,92 +80,124 @@ def eigen2(A):
 def teks(M):
     return "\n".join("[ " + "  ".join(f"{v + 0:8.3f}" for v in b) + " ]" for b in M)
 
-def gambar(bangun, panah=()):
-    fig, ax = plt.subplots()
+def gambar(bangun, panah=(), batas=None):
+    fig, ax = plt.subplots(figsize=(6, 6))
     semua = [1]
-    for P, label in bangun:
-        ax.plot(P[0] + P[0][:1], P[1] + P[1][:1], marker="o", label=label)
-        semua += P[0] + P[1]
+    for P, label, warna in bangun:
+        x, y = P[0] + P[0][:1], P[1] + P[1][:1]
+        ax.fill(x, y, color=warna, alpha=0.2)
+        ax.plot(x, y, color=warna, linewidth=2, label=label)
+        semua += x + y
     for v, warna, label in panah:
-        ax.quiver(0, 0, v[0], v[1], angles="xy", scale_units="xy", scale=1,
-                  color=warna, label=label)
+        ax.quiver(0, 0, v[0], v[1], angles="xy", scale_units="xy", scale=1, color=warna, label=label)
         semua += v
-    batas = max(abs(x) for x in semua) + 1
+    batas = batas or max(abs(v) for v in semua) + 1
     ax.set_xlim(-batas, batas)
     ax.set_ylim(-batas, batas)
     ax.set_aspect("equal")
-    ax.grid(True)
-    ax.legend(fontsize=8)
+    ax.grid(alpha=0.3)
+    ax.axhline(0, color="black", linewidth=1)
+    ax.axvline(0, color="black", linewidth=1)
+    ax.legend(loc="upper right")
     st.pyplot(fig)
     plt.close(fig)
 
 # ========== TAHAP 2: INPUT BANGUN ==========
-st.title("Simulator Transformasi 2D")
+st.set_page_config(page_title="Ubah Bentuk dengan Matriks", page_icon="📐", layout="wide")
+st.title("📐 Ubah Bentuk dengan Matriks")
+st.write("Pilih gambar, pilih gerakan, lalu lihat hasilnya. Tidak perlu jago matematika.")
 
 n = st.session_state.get("n", 0)  # ganti n = semua input kembali ke awal
-if st.sidebar.button("Reset"):
-    n += 1
-    st.session_state["n"] = n
+kiri, kanan = st.columns([2, 3], gap="large")
 
-nama = st.sidebar.selectbox("Bangun", ["Segitiga", "Persegi", "Huruf F", "Kustom"], key=f"bgn{n}")
 bentuk = {
-    "Segitiga": [[1, 3, 1], [1, 1, 2]],
-    "Persegi": [[1, 3, 3, 1], [1, 1, 3, 3]],
-    "Huruf F": [[1, 1, 3, 3, 2, 2, 3, 3, 2, 2], [1, 5, 5, 4, 4, 3.5, 3.5, 2.5, 2.5, 1]],
+    "🏠 Rumah": [[1, 4, 4, 2.5, 1], [1, 1, 3, 4.5, 3]],
+    "➡️ Panah": [[1, 3, 3, 5, 3, 3, 1], [2, 2, 1, 2.5, 4, 3, 3]],
+    "🔺 Segitiga": [[1, 3, 1], [1, 1, 2]],
+    "⬛ Persegi": [[1, 3, 3, 1], [1, 1, 3, 3]],
+    "🔤 Huruf F": [[1, 1, 3, 3, 2, 2, 3, 3, 2, 2], [1, 5, 5, 4, 4, 3.5, 3.5, 2.5, 2.5, 1]],
 }
-if nama == "Kustom":
-    isi = st.sidebar.text_area("Titik (x,y per baris)", "0,0\n3,0\n1,2", key=f"titik{n}")
-    try:
-        titik = [[float(v) for v in baris.split(",")] for baris in isi.strip().splitlines()]
-        if not titik or any(len(t) != 2 or not all(map(math.isfinite, t)) for t in titik):
-            raise ValueError
-    except ValueError:
-        st.error("Format titik salah. Contoh: 1,2 (desimal pakai titik).")
-        st.stop()
-    P = transpose(titik)
-else:
-    P = bentuk[nama]
 
-# ========== TAHAP 3: TRANSFORMASI ==========
-jenis = st.sidebar.selectbox("Transformasi", ["Rotasi", "Refleksi", "Scaling", "Shear", "Kustom"], key=f"jns{n}")
-if jenis == "Rotasi":
-    t = math.radians(st.sidebar.slider("Sudut (derajat)", -180, 180, 90, key=f"sdt{n}"))
-    A = [[math.cos(t), -math.sin(t)], [math.sin(t), math.cos(t)]]
-elif jenis == "Refleksi":
-    sumbu = st.sidebar.selectbox("Cermin", ["Sumbu X", "Sumbu Y", "Garis y = x"], key=f"cmn{n}")
-    A = {"Sumbu X": [[1, 0], [0, -1]], "Sumbu Y": [[-1, 0], [0, 1]], "Garis y = x": [[0, 1], [1, 0]]}[sumbu]
-elif jenis == "Scaling":
-    sx = st.sidebar.number_input("Skala x", value=2.0, key=f"sx{n}")
-    sy = st.sidebar.number_input("Skala y", value=2.0, key=f"sy{n}")
-    A = [[sx, 0], [0, sy]]
-elif jenis == "Shear":
-    kx = st.sidebar.number_input("Geser x", value=1.0, key=f"kx{n}")
-    ky = st.sidebar.number_input("Geser y", value=0.0, key=f"ky{n}")
-    A = [[1, kx], [ky, 1]]
-else:
-    k1, k2 = st.sidebar.columns(2)
-    a = k1.number_input("a", value=1.0, key=f"a{n}")
-    b = k2.number_input("b", value=2.0, key=f"b{n}")
-    c = k1.number_input("c", value=2.0, key=f"c{n}")
-    d = k2.number_input("d", value=4.0, key=f"d{n}")
-    A = [[a, b], [c, d]]
-A = [[round(v, 10) + 0 for v in baris] for baris in A]
-
-H = kali(A, P)
-det = det2(A)
-
-tab1, tab2, tab3, tab4, tab5 = st.tabs(["Transformasi", "Dasar Matriks", "OBE & SPL", "Ruang Vektor", "Eigen"])
-
-with tab1:
-    st.latex(rf"A = \begin{{bmatrix}} {A[0][0]:g} & {A[0][1]:g} \\ {A[1][0]:g} & {A[1][1]:g} \end{{bmatrix}}")
-    st.write(f"det(A) = {det:g}, faktor skala luas = {abs(det):g}")
-    if abs(det) < EPS:
-        st.warning("det = 0: matriks singular, bangun kolaps menjadi garis atau titik.")
-    elif det < 0:
-        st.info("det < 0: orientasi terbalik (cermin).")
+with kiri:
+    st.subheader("1. Pilih gambar")
+    nama = st.selectbox("Gambar", list(bentuk) + ["✏️ Buat sendiri"], key=f"bgn{n}")
+    if nama in bentuk:
+        P = bentuk[nama]
     else:
-        st.info("det > 0: orientasi tetap.")
-    gambar([(P, "Sebelum"), (H, "Sesudah")])
+        isi = st.text_area("Titik sudut (x,y), satu titik per baris", "0,0\n3,0\n1,2", key=f"titik{n}")
+        try:
+            titik = [[float(v) for v in baris.split(",")] for baris in isi.strip().splitlines()]
+            if not titik or any(len(t) != 2 or not all(map(math.isfinite, t)) for t in titik):
+                raise ValueError
+        except ValueError:
+            st.error("Format titik salah. Contoh: 1,2 (desimal pakai titik).")
+            st.stop()
+        P = transpose(titik)
+
+    # ========== TAHAP 3: TRANSFORMASI ==========
+    st.subheader("2. Pilih gerakan")
+    jenis = st.radio("Gerakan", ["Putar", "Cermin", "Perbesar/kecil", "Miringkan", "Atur sendiri"],
+                     key=f"jns{n}", label_visibility="collapsed")
+    t = 0
+    if jenis == "Putar":
+        t = math.radians(st.slider("Sudut putar (derajat)", -180, 180, 90, key=f"sdt{n}"))
+        A = [[math.cos(t), -math.sin(t)], [math.sin(t), math.cos(t)]]
+    elif jenis == "Cermin":
+        sumbu = st.radio("Cermin terhadap", ["Sumbu Y", "Sumbu X", "Garis y = x"], horizontal=True, key=f"cmn{n}")
+        A = {"Sumbu X": [[1, 0], [0, -1]], "Sumbu Y": [[-1, 0], [0, 1]], "Garis y = x": [[0, 1], [1, 0]]}[sumbu]
+    elif jenis == "Perbesar/kecil":
+        sx = st.slider("Lebar (kali)", 0.0, 3.0, 2.0, 0.1, key=f"sx{n}")
+        sy = st.slider("Tinggi (kali)", 0.0, 3.0, 2.0, 0.1, key=f"sy{n}")
+        A = [[sx, 0], [0, sy]]
+    elif jenis == "Miringkan":
+        kx = st.slider("Miring mendatar", -2.0, 2.0, 1.0, 0.1, key=f"kx{n}")
+        ky = st.slider("Miring tegak", -2.0, 2.0, 0.0, 0.1, key=f"ky{n}")
+        A = [[1, kx], [ky, 1]]
+    else:
+        st.caption("Isi matriks 2×2: baris atas a b, baris bawah c d.")
+        k1, k2 = st.columns(2)
+        a = k1.number_input("a", value=1.0, key=f"a{n}")
+        b = k2.number_input("b", value=2.0, key=f"b{n}")
+        c = k1.number_input("c", value=2.0, key=f"c{n}")
+        d = k2.number_input("d", value=4.0, key=f"d{n}")
+        A = [[a, b], [c, d]]
+    A = [[round(v, 10) + 0 for v in baris] for baris in A]
+    H = kali(A, P)
+    det = det2(A)
+    mulai = st.button("▶ Mainkan animasi", type="primary", use_container_width=True, key=f"anim{n}")
+    if st.button("↺ Ulang dari awal", use_container_width=True):
+        st.session_state["n"] = n + 1
+        st.rerun()
+
+with kanan:
+    st.subheader("3. Lihat hasilnya")
+    layar = st.empty()
+    frames = [H]
+    if mulai:
+        frames = []
+        for i in range(21):
+            s = i / 20
+            if jenis == "Putar":
+                M = [[math.cos(s * t), -math.sin(s * t)], [math.sin(s * t), math.cos(s * t)]]
+            else:  # M = (1 - s) I + s A
+                M = tambah(skalar(1 - s, [[1, 0], [0, 1]]), skalar(s, A))
+            frames.append(kali(M, P))
+    tetap = max(abs(v) for F in frames + [P] for baris in F for v in baris) + 1
+    for F in frames:
+        with layar.container():
+            gambar([(P, "Awal", "#1f6fd1"), (F, "Hasil", "#e8710a")], batas=tetap)
+        if mulai:
+            time.sleep(0.05)
+    if abs(det) < EPS:
+        st.warning("Gambar menjadi gepeng (garis atau titik), jadi tidak bisa dikembalikan.")
+    else:
+        balik = " dan gambarnya terbalik seperti di cermin" if det < 0 else ""
+        st.success(f"Luas gambar menjadi {abs(det):g} kali semula{balik}.")
+
+st.divider()
+st.header("🔎 Lihat matematikanya")
+st.latex(rf"A = \begin{{bmatrix}} {A[0][0]:g} & {A[0][1]:g} \\ {A[1][0]:g} & {A[1][1]:g} \end{{bmatrix}}, \quad \det(A) = {det:g}")
+tab2, tab3, tab4, tab5 = st.tabs(["Dasar Matriks", "OBE & SPL", "Ruang Vektor", "Eigen"])
 
 # ========== TAHAP 4: DASAR MATRIKS ==========
 with tab2:
@@ -189,7 +222,7 @@ with tab3:
         st.code(teks(M))
     st.write(f"Rank = {rank2(R)} (dimensi hasil transformasi)")
 
-    st.subheader("SPL: cari titik asal, A·x = b")
+    st.subheader("SPL: kalau tahu titik hasil, di mana titik asalnya?")
     b1 = st.number_input("b1 (x hasil)", value=-1.0, key=f"b1{n}")
     b2 = st.number_input("b2 (y hasil)", value=1.0, key=f"b2{n}")
     awal = [[A[0][0], A[0][1], b1], [A[1][0], A[1][1], b2]]
