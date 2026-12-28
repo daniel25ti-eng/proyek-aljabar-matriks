@@ -82,10 +82,12 @@ def teks(M):
 
 def gambar(bangun, panah=(), batas=None):
     fig, ax = plt.subplots(figsize=(6, 6))
+    fig.patch.set_alpha(0)
+    ax.patch.set_alpha(0)
     semua = [1]
     for P, label, warna in bangun:
         x, y = P[0] + P[0][:1], P[1] + P[1][:1]
-        ax.fill(x, y, color=warna, alpha=0.2)
+        ax.fill(x, y, color=warna, alpha=0.15)
         ax.plot(x, y, color=warna, linewidth=2, label=label)
         semua += x + y
     for v, warna, label in panah:
@@ -95,32 +97,34 @@ def gambar(bangun, panah=(), batas=None):
     ax.set_xlim(-batas, batas)
     ax.set_ylim(-batas, batas)
     ax.set_aspect("equal")
-    ax.grid(alpha=0.3)
-    ax.axhline(0, color="black", linewidth=1)
-    ax.axvline(0, color="black", linewidth=1)
-    ax.legend(loc="upper right")
+    ax.grid(color="#888888", alpha=0.2)
+    ax.axhline(0, color="#888888", linewidth=1)
+    ax.axvline(0, color="#888888", linewidth=1)
+    ax.tick_params(colors="#888888", length=0)
+    for sisi in ax.spines.values():
+        sisi.set_visible(False)
+    ax.legend(loc="upper right", frameon=False, labelcolor="#888888")
     st.pyplot(fig)
     plt.close(fig)
 
 # ========== TAHAP 2: INPUT BANGUN ==========
-st.set_page_config(page_title="Ubah Bentuk dengan Matriks", page_icon="📐", layout="wide")
-st.title("📐 Ubah Bentuk dengan Matriks")
-st.write("Pilih gambar, pilih gerakan, lalu lihat hasilnya. Tidak perlu jago matematika.")
+st.set_page_config(page_title="Simulator Transformasi 2D", layout="centered")
+st.title("Simulator Transformasi 2D")
+st.caption("Atur gambar dan gerakan di panel samping.")
 
 n = st.session_state.get("n", 0)  # ganti n = semua input kembali ke awal
-kiri, kanan = st.columns([2, 3], gap="large")
 
 bentuk = {
-    "🏠 Rumah": [[1, 4, 4, 2.5, 1], [1, 1, 3, 4.5, 3]],
-    "➡️ Panah": [[1, 3, 3, 5, 3, 3, 1], [2, 2, 1, 2.5, 4, 3, 3]],
-    "🔺 Segitiga": [[1, 3, 1], [1, 1, 2]],
-    "⬛ Persegi": [[1, 3, 3, 1], [1, 1, 3, 3]],
-    "🔤 Huruf F": [[1, 1, 3, 3, 2, 2, 3, 3, 2, 2], [1, 5, 5, 4, 4, 3.5, 3.5, 2.5, 2.5, 1]],
+    "Rumah": [[1, 4, 4, 2.5, 1], [1, 1, 3, 4.5, 3]],
+    "Panah": [[1, 3, 3, 5, 3, 3, 1], [2, 2, 1, 2.5, 4, 3, 3]],
+    "Segitiga": [[1, 3, 1], [1, 1, 2]],
+    "Persegi": [[1, 3, 3, 1], [1, 1, 3, 3]],
+    "Huruf F": [[1, 1, 3, 3, 2, 2, 3, 3, 2, 2], [1, 5, 5, 4, 4, 3.5, 3.5, 2.5, 2.5, 1]],
 }
 
-with kiri:
-    st.subheader("1. Pilih gambar")
-    nama = st.selectbox("Gambar", list(bentuk) + ["✏️ Buat sendiri"], key=f"bgn{n}")
+with st.sidebar:
+    st.subheader("Gambar")
+    nama = st.selectbox("Gambar", list(bentuk) + ["Buat sendiri"], key=f"bgn{n}", label_visibility="collapsed")
     if nama in bentuk:
         P = bentuk[nama]
     else:
@@ -135,7 +139,7 @@ with kiri:
         P = transpose(titik)
 
     # ========== TAHAP 3: TRANSFORMASI ==========
-    st.subheader("2. Pilih gerakan")
+    st.subheader("Gerakan")
     jenis = st.radio("Gerakan", ["Putar", "Cermin", "Perbesar/kecil", "Miringkan", "Atur sendiri"],
                      key=f"jns{n}", label_visibility="collapsed")
     t = 0
@@ -164,13 +168,12 @@ with kiri:
     A = [[round(v, 10) + 0 for v in baris] for baris in A]
     H = kali(A, P)
     det = det2(A)
-    mulai = st.button("▶ Mainkan animasi", type="primary", use_container_width=True, key=f"anim{n}")
-    if st.button("↺ Ulang dari awal", use_container_width=True):
+    mulai = st.button("Mainkan animasi", type="primary", use_container_width=True, key=f"anim{n}")
+    if st.button("Ulang dari awal", use_container_width=True):
         st.session_state["n"] = n + 1
         st.rerun()
 
-with kanan:
-    st.subheader("3. Lihat hasilnya")
+with st.container():
     layar = st.empty()
     frames = [H]
     if mulai:
@@ -185,17 +188,17 @@ with kanan:
     tetap = max(abs(v) for F in frames + [P] for baris in F for v in baris) + 1
     for F in frames:
         with layar.container():
-            gambar([(P, "Awal", "#1f6fd1"), (F, "Hasil", "#e8710a")], batas=tetap)
+            gambar([(P, "Awal", "#7a8aa0"), (F, "Hasil", "#d9734e")], batas=tetap)
         if mulai:
             time.sleep(0.05)
     if abs(det) < EPS:
-        st.warning("Gambar menjadi gepeng (garis atau titik), jadi tidak bisa dikembalikan.")
+        st.write("Gambar menjadi gepeng (garis atau titik), jadi tidak bisa dikembalikan.")
     else:
         balik = " dan gambarnya terbalik seperti di cermin" if det < 0 else ""
-        st.success(f"Luas gambar menjadi {abs(det):g} kali semula{balik}.")
+        st.write(f"Luas gambar menjadi **{abs(det):g} kali** semula{balik}.")
 
 st.divider()
-st.header("🔎 Lihat matematikanya")
+st.subheader("Perhitungan")
 st.latex(rf"A = \begin{{bmatrix}} {A[0][0]:g} & {A[0][1]:g} \\ {A[1][0]:g} & {A[1][1]:g} \end{{bmatrix}}, \quad \det(A) = {det:g}")
 tab2, tab3, tab4, tab5 = st.tabs(["Dasar Matriks", "OBE & SPL", "Ruang Vektor", "Eigen"])
 
